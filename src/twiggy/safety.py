@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-DIETS = ("veg", "jain", "eggetarian", "nonveg")
+DIETS = ("veg", "jain", "eggetarian", "nonveg", "everything")
 ALLERGENS = ("dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut")  # closed set in the dataset
 
 _ALLERGEN_ALIASES = {
@@ -28,6 +28,7 @@ VEG_TYPES_BY_DIET = {
     "jain": {"veg"},
     "eggetarian": {"veg", "egg"},
     "nonveg": {"veg", "egg", "nonveg"},
+    "everything": {"veg", "egg", "nonveg"},  # same dishes as nonveg, clearer name at sign-up
 }
 
 

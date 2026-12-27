@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+Diet = Literal["veg", "jain", "eggetarian", "nonveg", "everything"]
 
 
 class _Model(BaseModel):

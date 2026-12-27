@@ -67,7 +67,7 @@ class Profile(Base):
     __tablename__ = "profiles"
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), default="")
-    diet: Mapped[str] = mapped_column(String(16), default="veg")  # veg|jain|eggetarian|nonveg
+    diet: Mapped[str] = mapped_column(String(16), default="veg")  # veg|jain|eggetarian|nonveg|everything
     allergens: Mapped[list] = mapped_column(JSON, default=list)
     budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
     city: Mapped[str] = mapped_column(String(64))

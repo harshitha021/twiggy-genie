@@ -24,7 +24,7 @@ def test_tool_names_are_exactly_the_contract():
     assert list(TOOLS) == ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"]
 
 
-@pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg"])
+@pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg", "everything"])
 def test_eval_token_contract(client, diet):
     body = {"diet": diet, "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
     r = client.post("/api/eval/token", json=body)

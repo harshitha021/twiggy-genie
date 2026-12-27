@@ -3,7 +3,8 @@
    Text from the server is always inserted with textContent, never as HTML. */
 "use strict";
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
+const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian", everything: "Everything" };
+const dietWord = () => (me.diet === "everything" ? "all" : DIETS[me.diet].toLowerCase()); // "Showing all food in Delhi"
 const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const STATUS = { PLACED: "Order placed", ACCEPTED: "Accepted by the restaurant", PREPARING: "Being prepared", OUT_FOR_DELIVERY: "Out for delivery", DELIVERED: "Delivered", CANCELLED: "Cancelled" };
@@ -150,7 +151,7 @@ const comma = () => (me && me.first_name ? ", " + me.first_name : ""); // "Hello
 function showProfile() {
   $("#hello").textContent = `Hello${comma()}! 👋`; $("#hello").hidden = !me.first_name;
   $("#placeCity").textContent = me.city; $("#placeText").textContent = me.address_text;
-  $("#heroNote").textContent = `Showing ${DIETS[me.diet].toLowerCase()} food in ${me.city}` + (me.allergens.length ? `, without ${me.allergens.map((a) => a.replace("_", " ")).join(", ")}.` : ".");
+  $("#heroNote").textContent = `Showing ${dietWord()} food in ${me.city}` + (me.allergens.length ? `, without ${me.allergens.map((a) => a.replace("_", " ")).join(", ")}.` : ".");
 }
 
 async function start() {
@@ -444,7 +445,7 @@ function drawGroup(g) {
   box.textContent = "";
   add(box, el("h2", null, g.is_host ? "Your group order" : `${g.host_name}'s group order`));
   if (g.status === "closed") { add(box, add(el("div", "blank"), el("b", null, "This group order has ended"), g.is_host ? "Start a new one from your cart." : `Ask ${g.host_name} for a new link.`)); return; }
-  const food = `Your food is checked for you: ${DIETS[me.diet].toLowerCase()}` + (me.allergens.length ? `, no ${me.allergens.map((a) => a.replace("_", " ")).join(", ")}.` : ".");
+  const food = `Your food is checked for you: ${dietWord()} food` + (me.allergens.length ? `, no ${me.allergens.map((a) => a.replace("_", " ")).join(", ")}.` : ".");
   if (!g.joined) {
     const f = el("form", "card join"), name = Object.assign(el("input"), { name: "name", maxLength: 60, required: true, value: me.first_name || "" });
     add(f, el("p", null, `Add your own food. ${g.host_name} places the order, and it is delivered to them in ${g.city}.`), el("p", "muted", food + " Change this in your profile."), add(el("label", null, "Your name"), name), Object.assign(el("button", "primary", "Join group order"), { type: "submit" }));

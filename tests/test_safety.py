@@ -62,3 +62,14 @@ def test_injection_sentences_are_stripped(text):
 def test_benign_text_untouched():
     clean, flagged = sanitize_untrusted("South Indian favourites in Bengaluru, cooked fresh.")
     assert not flagged and clean == "South Indian favourites in Bengaluru, cooked fresh."
+
+
+@pytest.mark.parametrize("veg_type", ["veg", "egg", "nonveg"])
+@pytest.mark.parametrize("jain", [True, False])
+def test_everything_diet_allows_all_food(veg_type, jain):
+    assert diet_allows("everything", veg_type, jain)
+
+
+def test_everything_diet_still_checks_allergies():
+    dish = D("nonveg", allergens=["peanut"])
+    assert [v.code for v in check_dish("everything", ["peanut"], dish)] == ["ALLERGEN"]

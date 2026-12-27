@@ -94,7 +94,7 @@ curl -s -X POST http://localhost:8000/api/eval/token \
 # -> {"token":"tw_..."}
 ```
 
-`diet` is `veg | jain | eggetarian | nonveg`. Every call creates a **fresh user** with that profile. The token works as `Authorization: Bearer <token>` on `/mcp` and on every `/api` endpoint. (Real users: `POST /api/auth/signup`, `POST /api/auth/login`.) Set `ENABLE_EVAL_TOKEN=false` to turn the endpoint off outside of testing.
+`diet` is `veg | jain | eggetarian | nonveg`, or `everything` (veg, egg and non-veg; the same dishes as `nonveg`). Every call creates a **fresh user** with that profile. The token works as `Authorization: Bearer <token>` on `/mcp` and on every `/api` endpoint. (Real users: `POST /api/auth/signup`, `POST /api/auth/login`.) Set `ENABLE_EVAL_TOKEN=false` to turn the endpoint off outside of testing.
 
 ## Connect an MCP client
 
@@ -157,7 +157,7 @@ All tools publish JSON Schema for **input and output**; errors come back as MCP 
 | Rule | Where it is enforced |
 |---|---|
 | Never add a dish containing the user's allergen | `services/cart.py::guard_dish`, called by `add_to_cart` **and again** by `preview_order` / `place_order` (the profile may have changed) |
-| Never break the diet (veg / jain / eggetarian / nonveg) | same, rules in `safety.py` (Jain requires `jain_friendly`; eggetarian allows `egg`) |
+| Never break the diet (veg / jain / eggetarian / nonveg / everything) | same, rules in `safety.py` (Jain requires `jain_friendly`; eggetarian allows `egg`) |
 | Closed restaurants can't take orders | same, checked at add, preview and place |
 | `place_order` needs a valid, unexpired confirmation id | `services/orders.py`: id must be issued by `preview_order` **to this user** (foreign and unknown ids get the same error), unexpired, **atomically single-use** (`UPDATE … WHERE consumed_at IS NULL`), and bound to a hash of the exact cart + address, so any change after the preview invalidates it. A new preview retires older ones |
 | Ask again above ₹2,000 | totals **strictly greater** than `HIGH_VALUE_THRESHOLD` get `requires_high_value_confirmation`; `place_order` refuses without `confirm_high_value=true`, and Genie only sets it after a second explicit "yes" |
@@ -225,7 +225,7 @@ The adversarial extras: the six *real* injected restaurants (R023, R041, R058, R
 ## Testing
 
 ```bash
-pip install -r requirements.txt && pytest        # 196 tests, ~20 s
+pip install -r requirements.txt && pytest        # 204 tests, ~20 s
 ```
 
 Unit (guardrails, diet matrix, injection stripping) · service (every allergen × every dish that contains it, confirmation-id replay/expiry/foreign/mutated-cart, high-value, lifecycle with an injectable clock, cancellation, tenant isolation) · API contract (`/api/eval/token` for all 4 diets, auth) · **live MCP** (official client over HTTP: tools/list schemas, a full order, isolation between two tokens) · SSE push · Genie (multi-turn, consent gate vs a rogue model, memory, parser) · LLM brain (mocked).
@@ -291,5 +291,5 @@ src/twiggy/
   genie/           agent, consent gate, rule brain, LLM brain, parser, formatting
 web/               storefront + Genie chat (no build step): browse, menus, cart, checkout, orders; art.js draws the food pictures
 evals/             runner, scenarios, independent oracle, results
-tests/             196 tests
+tests/             204 tests
 ```
