@@ -238,6 +238,7 @@ def track_order(session: Session, user: User, order_id: str | None) -> OrderOut:
 
 def cancel_order(session: Session, user: User, order_id: str) -> OrderOut:
     order = _get_owned(session, user, order_id)
+    session.refresh(order, ["status"], with_for_update=True)  # the simulator must not move it while we cancel
     _advance_and_queue(session, order)
     if order.status not in simulator.CANCELLABLE:
         raise PolicyViolation(

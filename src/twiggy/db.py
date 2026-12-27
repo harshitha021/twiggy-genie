@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -43,6 +44,14 @@ def init_engine(url: str | None = None) -> Engine:
 
 def get_engine() -> Engine:
     return _engine or init_engine()
+
+
+def insert_if_missing(session: Session, model, **values) -> bool:
+    """Insert one row, or do nothing if another request already created it. Returns True if it was inserted."""
+    dialect = postgresql if session.get_bind().dialect.name == "postgresql" else sqlite
+    table = model.__table__
+    stmt = dialect.insert(table).values(**values).on_conflict_do_nothing().returning(*table.primary_key.columns)
+    return session.execute(stmt).first() is not None  # rowcount is not reliable on Postgres here
 
 
 @contextmanager

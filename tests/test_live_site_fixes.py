@@ -50,3 +50,44 @@ def test_browser_mcp_client_can_connect(make_user):
         ok = c.post("/mcp", headers={**accept, "Authorization": f"Bearer {token}"}, json=call)
         assert ok.status_code == 200 and len(ok.json()["result"]["tools"]) == 8
         assert ok.headers["access-control-allow-origin"] == "*"
+
+
+def _place_order(make_user):
+    from twiggy.schemas import AddToCartIn, PlaceOrderIn, SearchRestaurantsIn
+    from twiggy.services import catalogue, orders
+
+    uid, _token = make_user(budget=5000)
+    with session_scope() as s:
+        user = s.get(User, uid)
+        found = catalogue.search_restaurants(s, user, SearchRestaurantsIn(limit=1))
+        cart.add_to_cart(s, user, AddToCartIn(dish_id=found.restaurants[0].matching_dishes[0].id))
+        preview = orders.preview_order(s, user)
+        return uid, orders.place_order(s, user, PlaceOrderIn(confirmation_id=preview.confirmation_id)).order_id
+
+
+def test_order_tracked_by_many_requests_at_once(make_user):
+    """The worker and several readers may all notice the next step together: it is saved and announced once."""
+    from datetime import timedelta
+
+    from twiggy.models import Order
+    from twiggy.services import simulator
+
+    n, start = 8, simulator.now()
+    simulator.set_clock(lambda: start)
+    uid, oid = _place_order(make_user)
+    simulator.set_clock(lambda: start + timedelta(hours=1))
+    gate = Barrier(n)
+
+    def track(_):
+        with session_scope() as s:
+            order = s.get(Order, oid)
+            assert [e.status for e in order.events] == ["PLACED"]
+            gate.wait(timeout=20)
+            new = simulator.advance(s, order)
+            return order.status, [e.status for e in order.events], [e["status"] for e in new]
+
+    with ThreadPoolExecutor(n) as pool:
+        seen = list(pool.map(track, range(n)))
+    steps = list(simulator.LIFECYCLE)
+    assert all(status == "DELIVERED" and events == steps for status, events, _ in seen)
+    assert sorted(sum((new for *_, new in seen), [])) == sorted(steps[1:])

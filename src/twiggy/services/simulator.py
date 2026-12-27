@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..db import session_scope
+from ..db import insert_if_missing, session_scope
 from ..models import Order, OrderEvent
 from .events import broker
 
@@ -73,16 +73,22 @@ def advance(session: Session, order: Order, at: datetime | None = None) -> list[
         return []
     at = at or now()
     due = [s for s, off in schedule(order).items() if order.placed_at + off <= at]
-    have = {e.status for e in order.events}
+    if set(due) <= {e.status for e in order.events}:
+        return []
+    # The worker and several readers can get here together. Lock the order, look again, and let the database
+    # keep one row per step, so each change is saved and announced once.
+    session.refresh(order, ["status"], with_for_update=True)
+    if order.status in TERMINAL:
+        session.refresh(order, ["events"])
+        return []
     new: list[dict] = []
-    for status, off in schedule(order).items():
-        if status in due and status not in have:
-            ts = order.placed_at + off
-            order.events.append(OrderEvent(status=status, at=ts))
-            order.status = status
+    for status in due:
+        ts = order.placed_at + schedule(order)[status]
+        if insert_if_missing(session, OrderEvent, order_id=order.id, status=status, at=ts):
             new.append({"type": "order_status", "order_id": order.id, "status": status, "at": ts.isoformat()})
-    if new:
-        session.flush()
+    order.status = due[-1]
+    session.flush()
+    session.refresh(order, ["events"])
     return new
 
 
@@ -96,7 +102,7 @@ def tick() -> int:
     changes = 0
     pending: list[tuple[str, list[dict]]] = []
     with session_scope() as session:
-        for order in session.scalars(select(Order).where(Order.status.in_(ACTIVE))):
+        for order in session.scalars(select(Order).where(Order.status.in_(ACTIVE)).order_by(Order.id)):
             ev = advance(session, order)
             if ev:
                 changes += len(ev)

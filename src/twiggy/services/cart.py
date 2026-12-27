@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import select
-from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from ..db import insert_if_missing
 from ..errors import NotFound, PolicyViolation
 from ..models import Cart, CartItem, Dish, GroupMember, GroupOrder, Restaurant, User, utcnow
 from ..safety import check_dish, is_high_value
@@ -23,8 +23,7 @@ def get_or_create_cart(session: Session, user: User) -> Cart:
     cart = session.get(Cart, user.id, with_for_update=True)
     if cart is None:
         # Two first requests can arrive together: the database keeps one row and ignores the other insert.
-        dialect = postgresql if session.get_bind().dialect.name == "postgresql" else sqlite
-        session.execute(dialect.insert(Cart).values(user_id=user.id).on_conflict_do_nothing())
+        insert_if_missing(session, Cart, user_id=user.id)
         cart = session.get(Cart, user.id, with_for_update=True)
     assert cart is not None
     return cart
