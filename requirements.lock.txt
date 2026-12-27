@@ -1,0 +1,11 @@
+anyio==4.16.0
+fastapi==0.162.5
+httpx==0.29.0
+mcp==1.30.0
+pydantic==2.14.4
+pydantic-settings==2.15.0
+python-multipart==0.0.32
+SQLAlchemy==2.0.59
+sse-starlette==3.5.1
+starlette==1.7.0
+uvicorn==0.54.0

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy food delivery</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235b2a6e'/%3E%3Cpath d='M9 22C8 12 14 8 24 8c0 10-5 15-13 14M9 25c1-6 5-10 9-12' fill='none' stroke='%23ffc02e' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css?v=18">
+</head>
+<body>
+
+<div id="auth" class="auth" hidden>
+  <div class="poster">
+    <a class="brand" href="#/"><span class="mark" data-icon="leaf"></span>Twiggy</a>
+    <h1>Dinner, sorted in one sentence.</h1>
+    <p>Browse restaurants near you, or tell Genie what you want. Your diet and allergies are checked on every order.</p>
+    <div class="plates" id="posterArt"></div>
+  </div>
+  <div class="panel">
+    <h2>Welcome to Twiggy</h2>
+    <p class="invite" id="invite" hidden>You're invited to a group order. Join as a guest, or log in if you have an account.</p>
+    <div class="tabs"><button type="button" data-tab="signup" class="on">Sign up</button><button type="button" data-tab="login">Log in</button><button type="button" data-tab="demo">Quick demo</button></div>
+    <form id="authForm">
+      <div id="f-name"><label>Your name<input name="name" type="text" autocomplete="name" maxlength="60" pattern=".*\S.*" title="Enter your name" placeholder="What should we call you?" required></label></div>
+      <div id="f-email">
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+      </div>
+      <div id="f-profile" class="profile-fields"></div>
+      <div id="authErr" class="err" role="alert"></div>
+      <button type="submit" class="primary" id="authBtn">Create account</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#/"><span class="mark" data-icon="leaf"></span>Twiggy</a>
+      <button type="button" class="place" id="placeBtn"><span data-icon="pin"></span><span><b id="placeCity"></b><small id="placeText"></small></span></button>
+      <form class="search" id="searchForm" role="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search for a dish or restaurant" aria-label="Search for a dish or restaurant" maxlength="60"></form>
+      <nav class="nav" aria-label="Main">
+        <a href="#/" data-nav="home"><span data-icon="home"></span>Home</a>
+        <a href="#/genie" data-nav="genie"><span data-icon="chat"></span>Genie</a>
+        <a href="#/orders" data-nav="orders"><span data-icon="bag"></span>Orders<i class="badge" id="ordersCount" hidden></i></a>
+        <a href="#/connect" data-nav="connect"><span data-icon="link"></span>Connect</a>
+        <a href="#/cart" data-nav="cart" class="only-small"><span data-icon="cart"></span>Cart<i class="badge" data-cart-count hidden></i></a>
+      </nav>
+      <button type="button" class="avatar" id="meBtn" aria-label="Your profile"><span data-icon="user"></span></button>
+    </div>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="wrap">
+      <div>
+        <p class="hello" id="hello" hidden></p>
+        <h1>What are you craving today?</h1>
+        <p id="heroNote"></p>
+        <form class="ask" id="askForm"><input id="ask" aria-label="Tell Genie what you want" placeholder="Something spicy under ₹300, no peanuts" maxlength="2000"><button type="submit">Ask Genie</button></form>
+        <div class="tries" id="tries"></div>
+      </div>
+      <div class="plates" id="heroArt"></div>
+    </div>
+  </section>
+
+  <div class="wrap layout" id="layout">
+    <main>
+      <section id="view-home">
+        <h2>Pick a cuisine</h2>
+        <div class="cuisines" id="cuisines"></div>
+        <div class="filters" id="filters"></div>
+        <div id="dishResults"></div>
+        <h2 id="listTitle" aria-live="polite"></h2>
+        <div class="grid" id="restaurants"></div>
+      </section>
+
+      <section id="view-restaurant" hidden></section>
+
+      <section id="view-genie" class="chat" hidden>
+        <div class="chat-head"><span class="mark" data-icon="leaf"></span><div><b>Genie</b><small>Finds safe dishes, then waits for your “yes”</small></div><select id="voiceLang" aria-label="Voice language" hidden><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" class="ghost" id="newChat">New chat</button><a class="pop-btn" id="chatExpand" href="#/genie" aria-label="Open full page" title="Open full page"><span data-icon="expand"></span></a><button type="button" class="pop-btn" id="chatClose" aria-label="Close chat" title="Close"><span data-icon="close"></span></button></div>
+        <div id="log" class="log" aria-live="polite"></div>
+        <div id="quick" class="quick"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <input id="input" aria-label="Message Genie" placeholder="Try: a masala dosa and a gulab jamun from different restaurants" maxlength="2000" required>
+          <button id="mic" type="button" class="mic" aria-label="Speak your order" aria-pressed="false" hidden><span data-icon="mic"></span></button>
+          <button id="send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <section id="view-orders" hidden>
+        <div id="currentOrders" hidden>
+          <h2>Tracking now</h2>
+          <div id="liveList" class="live-list"></div>
+        </div>
+        <div class="list-head"><h2 id="orderListTitle">Your orders</h2><button type="button" class="ghost" id="clearPast" hidden>Clear past orders</button></div>
+        <div id="orderList" class="order-list"></div>
+      </section>
+
+      <section id="view-group" hidden></section>
+
+      <section id="view-connect" class="connect" hidden>
+        <h2>Order from your AI app</h2>
+        <p class="muted">Connect Cursor or Claude to your Twiggy account over MCP. It uses this same cart, address and allergies.</p>
+        <div class="card">
+          <h3>1. Check the connection</h3>
+          <button type="button" class="ghost" id="mcpTest">Test connection</button>
+          <div id="mcpResult" role="status"></div>
+        </div>
+        <div class="card">
+          <h3>2. Choose your app</h3>
+          <div class="filters" id="mcpApps"></div>
+          <p id="mcpHow"></p>
+          <a class="primary linkbtn" id="mcpInstall" hidden>Add to Cursor</a>
+          <pre id="mcpConfig" tabindex="0" aria-label="Connection settings"></pre>
+          <button type="button" class="primary" id="mcpCopy">Copy</button>
+          <p class="muted">Your token is hidden here, but the copied text includes it. Keep it private: anyone who has it can order as you. It works for 7 days (24 hours for a quick demo); after that, log in again and copy it again.</p>
+        </div>
+        <div class="card">
+          <h3>3. Try it</h3>
+          <p>Ask your AI app: “Find something spicy under ₹300 on Twiggy and add it to my cart.” Then open your cart here.</p>
+        </div>
+      </section>
+    </main>
+
+    <aside class="rail" id="rail">
+      <div class="card">
+        <h3>Your cart <span id="cartCount" class="pill" data-cart-count>0</span></h3>
+        <div id="cart"></div>
+        <div id="groupBox" class="group-box"></div>
+      </div>
+      <div class="card" id="trackCard" hidden>
+        <h3>Live order tracking</h3>
+        <div id="tracking"></div>
+      </div>
+    </aside>
+  </div>
+  <button type="button" class="fab" id="chatFab" aria-label="Chat with Genie" aria-expanded="false" aria-controls="view-genie"><span data-icon="chat"></span></button>
+</div>
+
+<a id="trackBar" class="track-bar" href="#/orders" hidden></a>
+
+<dialog id="checkout" aria-labelledby="checkoutTitle"></dialog>
+<dialog id="profile" aria-labelledby="profileTitle">
+  <form id="profileForm">
+    <h2 id="profileTitle">Your profile</h2>
+    <label>Your name<input name="name" type="text" autocomplete="name" maxlength="60"></label>
+    <div class="profile-fields"></div>
+    <div class="err" id="profileErr" role="alert"></div>
+    <button type="submit" class="primary">Save changes</button>
+    <div class="dialog-row"><button type="button" class="ghost" id="profileClose">Close</button><button type="button" class="ghost danger" id="logout">Log out</button></div>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/art.js?v=18"></script>
+<script src="/app.js?v=18"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Start: docker compose up --build      Stop: docker compose down
+services:
+  twiggy:
+    build: .
+    image: twiggy
+    ports:
+      - "127.0.0.1:8000:8000" # this computer only; use "8000:8000" to allow other devices on your network
+    env_file:
+      - path: .env # optional: your LLM key and settings (never copied into the image)
+        required: false
+    environment: # these win over .env
+      DATABASE_URL: sqlite:////data/twiggy.db
+      PORT: "8000"
+    volumes:
+      - twiggy-data:/data # accounts and orders survive restarts and rebuilds
+    restart: unless-stopped
+
+volumes:
+  twiggy-data:
