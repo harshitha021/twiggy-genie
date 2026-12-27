@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -21,9 +22,11 @@ GROUP_TTL = timedelta(hours=6)  # a shared link stops working after this
 def get_or_create_cart(session: Session, user: User) -> Cart:
     cart = session.get(Cart, user.id, with_for_update=True)
     if cart is None:
-        cart = Cart(user_id=user.id)
-        session.add(cart)
-        session.flush()
+        # Two first requests can arrive together: the database keeps one row and ignores the other insert.
+        dialect = postgresql if session.get_bind().dialect.name == "postgresql" else sqlite
+        session.execute(dialect.insert(Cart).values(user_id=user.id).on_conflict_do_nothing())
+        cart = session.get(Cart, user.id, with_for_update=True)
+    assert cart is not None
     return cart
 
 

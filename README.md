@@ -2,6 +2,10 @@
 
 Order food from any MCP-capable assistant (Claude Desktop, Cursor, MCP Inspector…) **or** from Twiggy's own chat agent, *Genie*, safely and correctly every time.
 
+**Live demo:** https://twiggy-harshitha.vercel.app · **MCP server:** `https://twiggy-harshitha.vercel.app/mcp`
+
+Sign in with `veg@twiggy.test` / `Twiggy@2026` ([more test logins](#test-logins)), or choose **Quick demo**. Orders are simulated: no real food, no payment.
+
 Three pieces, one deployable service (design notes in [ARCHITECTURE.md](ARCHITECTURE.md)):
 
 | Piece | What it is | Where |
@@ -26,7 +30,7 @@ Three pieces, one deployable service (design notes in [ARCHITECTURE.md](ARCHITEC
                                          SQLAlchemy ──► SQLite (dev) / Postgres (prod)
 ```
 
-**Contents:** [Setup](#setup) · [Test logins](#test-logins) · [MCP test token](#getting-a-test-token-mcp-bearer) · [Connect an MCP client](#connect-an-mcp-client) · [Feature status](#feature-status) · [Evals](#evals-m6) · [AI usage log](#ai-usage-log) · [Architecture](ARCHITECTURE.md)
+**Contents:** [Setup](#setup) · [Deployment](#deployment) · [Test logins](#test-logins) · [MCP test token](#getting-a-test-token-mcp-bearer) · [Connect an MCP client](#connect-an-mcp-client) · [Feature status](#feature-status) · [Evals](#evals-m6) · [AI usage log](#ai-usage-log) · [Architecture](ARCHITECTURE.md)
 
 ## Setup
 
@@ -51,7 +55,16 @@ docker compose down              # stop; accounts and orders are kept (add -v to
 
 `.env` is optional and is read at start, never copied into the image. The database lives in the `twiggy-data` volume, separate from the local `twiggy.db`. Without Compose: `docker build -t twiggy . && docker run -p 8000:8000 -v twiggy-data:/data twiggy`.
 
-## Deploy (Render, free plan)
+## Deployment
+
+The live site runs on **Vercel**: https://twiggy-harshitha.vercel.app (health check: [`/readyz`](https://twiggy-harshitha.vercel.app/readyz)).
+
+Known limits of the live site:
+
+* It uses SQLite, not a hosted database, so accounts, carts and orders can be reset by a restart or a new deployment. The catalogue and the test logins are created again automatically. If a saved MCP token stops working, log in again and copy a new one from **Connect**. For lasting data, point `DATABASE_URL` at Postgres (needs the `psycopg` driver; not tested yet).
+* Vercel limits how long one connection stays open. The browser reconnects to the live tracking stream by itself, and order status is always calculated from the time, so it stays correct.
+
+### Alternative: Render (free plan, not tried yet)
 
 1. Push this repository to GitHub.
 2. In Render choose **New → Blueprint** and select the repository. `render.yaml` sets everything up and asks for `LLM_API_KEY` (optional).
@@ -85,15 +98,16 @@ curl -s -X POST http://localhost:8000/api/eval/token \
 
 ## Connect an MCP client
 
-Endpoint: `http://localhost:8000/mcp` (Streamable HTTP, stateless JSON responses), header `Authorization: Bearer <token>`.
+Endpoint: `https://twiggy-harshitha.vercel.app/mcp`, or `http://localhost:8000/mcp` when running locally (Streamable HTTP, stateless JSON responses), header `Authorization: Bearer <token>`.
 
 * **Easiest:** log in on the website and open **Connect** (`#/connect`). It tests the connection from the browser and gives ready-to-copy settings, with your token, for Cursor, Claude Desktop, Claude Code and other clients.
-* **MCP Inspector**: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL above, add the Authorization header.
+* **MCP Inspector**: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL above, add an `Authorization` header with the value `Bearer <token>`. In **Tools**, run `search_restaurants`, copy a dish `id` (starts with `D`) into `add_to_cart`, then run `preview_order`, `place_order` and `track_order`.
+* **Claude Code**: `claude mcp add --transport http twiggy https://twiggy-harshitha.vercel.app/mcp --header "Authorization: Bearer <token>"`, then `claude mcp list` should show it as connected.
 * **Cursor** (`~/.cursor/mcp.json`): `{"mcpServers":{"twiggy":{"url":"http://localhost:8000/mcp","headers":{"Authorization":"Bearer <token>"}}}}`
 * **Claude Desktop** (via the `mcp-remote` bridge): `{"mcpServers":{"twiggy":{"command":"npx","args":["-y","mcp-remote","http://localhost:8000/mcp","--header","Authorization:${AUTH_HEADER}"],"env":{"AUTH_HEADER":"Bearer <token>"}}}}`
 
-For a remote client, deploy somewhere with a public HTTPS URL (any container host) and set `MCP_ALLOWED_HOSTS` to your hostname.
-Verified in this repo with the official **Python MCP client** over real HTTP (`tests/test_api_and_mcp.py`); **MCP Inspector** (command line) and **Claude Code** also connected, and the Claude Desktop settings were tested through `mcp-remote`. The Claude Desktop and Cursor apps themselves have not been tried.
+The Cursor and Claude Desktop examples use the local address; replace it with the live one to use the deployed server. On your own deployment you can set `MCP_ALLOWED_HOSTS` to your hostname.
+Verified in this repo with the official **Python MCP client** over real HTTP (`tests/test_api_and_mcp.py`); **MCP Inspector** and **Claude Code** also connected, both to the live site, and the Claude Desktop settings were tested through `mcp-remote`. The Claude Desktop and Cursor apps themselves have not been tried.
 
 ### The 8 tools
 
@@ -136,7 +150,7 @@ All tools publish JSON Schema for **input and output**; errors come back as MCP 
 | Bonus: time-of-day suggestions | ✅ Done | weather is not used |
 | Bonus: group orders | ✅ Done | shared link, live updates, one payer |
 | Docker | ⚠️ Untested | files are ready; the image has not been built yet |
-| Public deployment | ❌ Not yet | |
+| Public deployment | ✅ Done | [Vercel](https://twiggy-harshitha.vercel.app); data can reset ([limits](#deployment)) |
 
 ## Guardrails (M5): enforced in code, not in the prompt
 
@@ -211,7 +225,7 @@ The adversarial extras: the six *real* injected restaurants (R023, R041, R058, R
 ## Testing
 
 ```bash
-pip install -r requirements.txt && pytest        # 194 tests, ~20 s
+pip install -r requirements.txt && pytest        # 196 tests, ~20 s
 ```
 
 Unit (guardrails, diet matrix, injection stripping) · service (every allergen × every dish that contains it, confirmation-id replay/expiry/foreign/mutated-cart, high-value, lifecycle with an injectable clock, cancellation, tenant isolation) · API contract (`/api/eval/token` for all 4 diets, auth) · **live MCP** (official client over HTTP: tools/list schemas, a full order, isolation between two tokens) · SSE push · Genie (multi-turn, consent gate vs a rogue model, memory, parser) · LLM brain (mocked).
@@ -245,6 +259,7 @@ This project was built with an AI coding assistant, **Claude Code**. The author 
 | 25 Dec | Claude Code, Claude Sonnet 5.6 | check against the brief, running instructions, connecting an LLM key |
 | 26 Dec | Claude Code, Claude Opus 5.6 | consent and allergy fixes, orders from several restaurants, cancel countdown |
 | 26–27 Dec | Claude Code, Claude Opus 5.6 | new storefront design, voice, Hinglish, group orders, budget warning, Connect page, live tracker, chat window, greetings, Docker files, documents |
+| 27 Dec | Claude Code, Claude Opus 5.6 | checks on the live site, two fixes found there, deployment notes |
 
 **Mistakes in the AI's code that were found and fixed**
 
@@ -252,6 +267,8 @@ This project was built with an AI coding assistant, **Claude Code**. The author 
 * An allergy mentioned only in chat was forgotten after a swap. It is now stored with the chat and enforced on the server.
 * With a real model, "yes" could trigger a second preview that cancelled the confirmation, so no order was placed. Code now places the order.
 * Hindi speech arrives in Hindi script, which the allergy and consent checks could not read. Both now can.
+* On the live site, several requests at once could crash while creating a new user's first cart. The database now keeps exactly one cart.
+* MCP clients that run inside a browser were refused, because the browser's permission request carries no token. That request is now answered; every real call still needs the token.
 
 **AI inside the app:** Genie can use any OpenAI-compatible model and was tried with `claude-haiku-5-5`. Without a key it uses no AI at all. Diet, allergy and consent rules are ordinary code in both cases.
 
@@ -274,5 +291,5 @@ src/twiggy/
   genie/           agent, consent gate, rule brain, LLM brain, parser, formatting
 web/               storefront + Genie chat (no build step): browse, menus, cart, checkout, orders; art.js draws the food pictures
 evals/             runner, scenarios, independent oracle, results
-tests/             194 tests
+tests/             196 tests
 ```

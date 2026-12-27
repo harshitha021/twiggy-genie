@@ -115,7 +115,11 @@ def create_app(*, run_simulator: bool | None = None):
     if web_dir.exists():
         api.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
 
-    protected_mcp = BearerAuthMiddleware(mcp_app)
+    # CORS outside auth: a browser's permission request (preflight) never carries the token.
+    protected_mcp = CORSMiddleware(
+        BearerAuthMiddleware(mcp_app), allow_origins=origins, allow_methods=["*"], allow_headers=["*"],
+        allow_credentials=False, expose_headers=["WWW-Authenticate"],
+    )
 
     async def gateway(scope, receive, send):
         """Route /mcp to the (authenticated) MCP app, everything else to FastAPI."""

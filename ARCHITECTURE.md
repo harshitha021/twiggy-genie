@@ -91,5 +91,8 @@ Status depends only on the time since the order was placed, so it is right even 
 ## Evals
 Scenarios run through the real agent and database. An independent oracle that reads the raw dataset scores what ended up in the cart and orders, so a bug in the production rules cannot hide itself.
 
+## Deployment
+The live site runs on Vercel (https://twiggy-harshitha.vercel.app). It uses SQLite, so a restart or a new deployment can reset accounts and orders; Postgres is the next step for lasting data. Order status is calculated from the time, so tracking stays correct after a restart as long as the order itself is still stored.
+
 ## Scaling
 The event broker and the rate limiter live in memory, so run one replica. For more, move both to Redis, use Postgres and add Alembic migrations.
