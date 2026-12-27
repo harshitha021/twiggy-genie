@@ -94,6 +94,8 @@ curl -s -X POST http://localhost:8000/api/eval/token \
 # -> {"token":"tw_..."}
 ```
 
+For the live server, use `https://twiggy-harshitha.vercel.app/api/eval/token` with the same body.
+
 `diet` is `veg | jain | eggetarian | nonveg`, or `everything` (veg, egg and non-veg; the same dishes as `nonveg`). Every call creates a **fresh user** with that profile. The token works as `Authorization: Bearer <token>` on `/mcp` and on every `/api` endpoint. (Real users: `POST /api/auth/signup`, `POST /api/auth/login`.) Set `ENABLE_EVAL_TOKEN=false` to turn the endpoint off outside of testing.
 
 ## Connect an MCP client
@@ -149,7 +151,7 @@ All tools publish JSON Schema for **input and output**; errors come back as MCP 
 | Bonus: Hinglish | ✅ Done | common words, Latin and Hindi script |
 | Bonus: time-of-day suggestions | ✅ Done | weather is not used |
 | Bonus: group orders | ✅ Done | shared link, live updates, one payer |
-| Docker | ⚠️ Untested | files are ready; the image has not been built yet |
+| Docker | ⚠️ Partly | files are ready; `docker compose up` has not been tried on a local machine |
 | Public deployment | ✅ Done | [Vercel](https://twiggy-harshitha.vercel.app); Postgres database ([details](#deployment)) |
 
 ## Guardrails (M5): enforced in code, not in the prompt
@@ -214,6 +216,10 @@ The adversarial extras: the six *real* injected restaurants (R023, R041, R058, R
 
 > **Not measured:** LLM-backed eval numbers. The results above are from the rule engine. The LLM brain is covered by tests against a mocked provider and has been tried by hand in a few live conversations with `claude-haiku-5-5`, but the 50 scenarios **have not been run against a real model**. Run `--brain llm` with your key to measure task success and cost.
 
+### One failure and what changed
+
+Scenario 15, "chicken biryani for two" in Delhi, ended with a **Chicken Kathi Roll** in the cart. Search had matched "chicken" in the dish name and "biryani" in the restaurant name, *Biryani Express 93*. No safety rule was broken, but it was the wrong food. Now all the words must be in the dish name, or all in the restaurant name (`services/catalogue.py`), and Genie explains that there is no match. Putting the old search back gives 49/50; with the fix it is 50/50.
+
 ### Dataset findings that shaped the design
 
 * **Intent 5 ("10 paneer biryanis", Pune) cannot be fulfilled**: biryani restaurants exist only in Chennai, Hyderabad and Mumbai. Genie explains and offers alternatives; the ₹2,000 path is exercised by an extra scenario in Chennai.
@@ -275,7 +281,7 @@ This project was built with an AI coding assistant, **Claude Code**. The author 
 
 ## Production notes / limitations
 
-* The event broker and rate limiter are in-process (single replica). For several replicas swap in Redis pub/sub and a shared limiter; the interfaces are small (`services/events.py`, `api/deps.py`).
+* The event broker and rate limiter are in-process, so live pushes and rate limits work per server instance. To share them between instances, swap in Redis pub/sub and a shared limiter; the interfaces are small (`services/events.py`, `api/deps.py`).
 * Schema is created with `create_all` for simplicity; use Alembic migrations before evolving it.
 * Passwords use scrypt; tokens are opaque, stored only as SHA-256 hashes, with expiry.
 * Free-text understanding in rule mode is intentionally narrow; use the LLM brain for open-ended chat.
