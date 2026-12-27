@@ -164,7 +164,7 @@ def place_order(session: Session, user: User, inp: PlaceOrderIn) -> OrderOut:
         order.events = [OrderEvent(status="PLACED", at=now)]
         session.add(order)
         session.flush()
-        for ci, item in zip(g.items, order.items):
+        for ci, item in zip(g.items, order.items, strict=True):
             if ci.owner:
                 item.eater = OrderItemEater(name=ci.owner.name)
         orders.append(order)
